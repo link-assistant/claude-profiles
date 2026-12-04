@@ -65,6 +65,18 @@ test('already published versions skip npm publish on retries', async () => {
   assert.equal(p.calls.length, 1);
 });
 
+test('accepts the single-version array returned by npm 12', async () => {
+  const p = publisher([{ ...ok, stdout: '["1.3.0"]' }]);
+  assert.equal((await p.publish()).already_published, true);
+  assert.equal(p.calls.length, 1);
+});
+
+test('an unexpected registry version cannot report success', async () => {
+  const p = publisher([{ ...ok, stdout: '["1.2.3"]' }]);
+  await assert.rejects(p.publish(), /unexpected version/);
+  assert.equal(p.calls.length, 1);
+});
+
 test('failed publish commands never report success', async () => {
   const denied = { status: 1, stdout: '', stderr: 'npm error ENEEDAUTH' };
   const p = publisher([missing, denied, denied, denied]);

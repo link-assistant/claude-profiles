@@ -33,7 +33,10 @@ export async function publishToNpm({
   function isPublished() {
     const result = run('npm', ['view', spec, 'version', '--json', `--registry=${registry}`]);
     if (result.status === 0) {
-      if (JSON.parse(result.stdout) !== version) {
+      const response = JSON.parse(result.stdout);
+      // npm 11 returns a scalar; npm 12 returns an array even for an exact version.
+      const actualVersion = Array.isArray(response) && response.length === 1 ? response[0] : response;
+      if (actualVersion !== version) {
         throw new Error(`Registry returned an unexpected version for ${spec}: ${result.stdout}`);
       }
       return true;
