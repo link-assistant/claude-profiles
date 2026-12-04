@@ -70,6 +70,7 @@ export async function publishToNpm({
     if (debug) args.push('--loglevel=verbose');
     const result = run('npm', args);
     if (result.stdout) console.log(result.stdout.trim());
+    if (debug && result.status === 0 && result.stderr) console.error(result.stderr.trim());
     if (result.status === 0) {
       published = true;
       break;

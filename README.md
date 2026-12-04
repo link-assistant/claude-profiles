@@ -615,6 +615,8 @@ npm trust github @link-assistant/claude-profiles \
 
 Alternatively, open the package's npm settings and add a GitHub Actions trusted publisher with organization `link-assistant`, repository `claude-profiles`, workflow filename `release.yml`, no environment, and direct `npm publish` allowed. The workflow uses GitHub-hosted runners, Node 24, npm 11, and `id-token: write`. See [npm's trusted publishing documentation](https://docs.npmjs.com/trusted-publishers/).
 
+If the repository's `NPM_TOKEN` secret has permission to administer trusted publishers, set `configure_trusted_publisher=true` on a manual recovery run. This runs the registration command before publishing. Leave `use_npm_token=false` to test OIDC immediately afterward; the administration credential is passed only to the registration step. Registration requiring interactive npm authentication must be completed from an authenticated administrator session.
+
 If a bootstrap credential is necessary, add a granular npm token authorized for this package as the repository's `NPM_TOKEN` Actions secret. Dispatch the manual release with `use_npm_token=true` for that one run. The default is `false`; automatic releases never receive this secret. A failed authentication or registry lookup fails the release with an explicit error rather than reporting a successful publication.
 
 After the bootstrap succeeds, configure trusted publishing, delete the temporary secret, and publish a **new** version with OIDC only:

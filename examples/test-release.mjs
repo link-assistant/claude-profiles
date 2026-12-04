@@ -66,14 +66,19 @@ test('already published versions skip npm publish on retries', async () => {
   assert.equal(p.calls.length, 1);
 });
 
-test('npm authentication tracing is available only when explicitly enabled', async () => {
-  const results = [missing, ok, found];
+test('npm authentication tracing includes successful fallback diagnostics when enabled', async (t) => {
+  const diagnostics = [];
+  const originalError = console.error;
+  console.error = (message) => diagnostics.push(message);
+  t.after(() => { console.error = originalError; });
+  const results = [missing, { ...ok, stderr: 'OIDC unavailable; bootstrap credential used' }, found];
   const calls = [];
   await publishToNpm({ packageJson, debug: true, run: (command, args) => {
     calls.push([command, ...args]);
     return results.shift();
   } });
   assert.ok(calls.find((call) => call[1] === 'publish').includes('--loglevel=verbose'));
+  assert.deepEqual(diagnostics, ['OIDC unavailable; bootstrap credential used']);
 });
 
 test('accepts the single-version array returned by npm 12', async () => {
@@ -204,6 +209,7 @@ test('workflow offers recovery without a bump, checks manual releases and defaul
   assert.ok(inputs.release_mode.options.includes('publish-existing'));
   assert.equal(inputs.use_npm_token.default, false);
   assert.equal(inputs.debug.default, false);
+  assert.equal(inputs.configure_trusted_publisher.default, false);
   for (const id of ['release', 'instant-release']) {
     const job = workflow.jobs[id];
     assert.match(job.if, /github.ref == 'refs\/heads\/main'/);
@@ -218,6 +224,11 @@ test('workflow offers recovery without a bump, checks manual releases and defaul
   assert.equal(workflow.jobs.release.steps.find((step) => step.uses === 'actions/checkout@v4').with.ref, 'main');
   assert.equal(manual.steps.find((step) => step.id === 'version').if, "inputs.release_mode == 'instant'");
   assert.equal(manual.steps.find((step) => step.id === 'publish').if, undefined);
+  const trust = manual.steps.find((step) => step.name === 'Register npm trusted publisher');
+  assert.equal(trust.if, 'inputs.configure_trusted_publisher');
+  assert.equal(trust.env.NODE_AUTH_TOKEN, '${{ secrets.NPM_TOKEN }}');
+  assert.match(trust.run, /npm trust github.*--file release.yml.*--allow-publish/);
+  assert.ok(manual.steps.indexOf(trust) < manual.steps.findIndex((step) => step.id === 'publish'));
   assert.equal(manual.steps.find((step) => step.id === 'publish').env.NODE_AUTH_TOKEN, "${{ inputs.use_npm_token && secrets.NPM_TOKEN || '' }}");
   assert.ok(!JSON.stringify(workflow.jobs.release).includes('NPM_TOKEN'));
   for (const job of [workflow.jobs.release, manual]) {

@@ -27,6 +27,10 @@ on:
         description: 'Show npm authentication diagnostics without printing credentials'
         type: boolean
         default: false
+      configure_trusted_publisher:
+        description: 'Register npm trust using NPM_TOKEN before publishing (npm administrator required)'
+        type: boolean
+        default: false
       bump_type:
         description: 'Manual release type'
         required: true
@@ -211,6 +215,14 @@ jobs:
           BUMP_TYPE: ${{ inputs.bump_type }}
           DESCRIPTION: ${{ inputs.description }}
         run: node scripts/version-and-commit.mjs --mode instant
+
+      - name: Register npm trusted publisher
+        if: inputs.configure_trusted_publisher
+        timeout-minutes: 2
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: npm trust github --file release.yml --repo "$REPOSITORY" --allow-publish --yes
 
       - name: Publish to npm
         id: publish
