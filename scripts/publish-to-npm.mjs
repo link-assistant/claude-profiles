@@ -80,7 +80,9 @@ export async function publishToNpm({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const outputs = await publishToNpm({ shouldPull: process.argv.includes('--should-pull') });
+    const outputs = await publishToNpm({
+      shouldPull: process.argv.includes('--should-pull') || process.env.SHOULD_PULL === 'true',
+    });
     if (process.env.GITHUB_OUTPUT) {
       for (const [key, value] of Object.entries(outputs)) {
         appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
