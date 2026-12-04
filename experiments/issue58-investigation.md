@@ -1,0 +1,45 @@
+# Issue #58: unpublished version recovery
+
+Issue: https://github.com/link-assistant/claude-profiles/issues/58
+Pull request: https://github.com/link-assistant/claude-profiles/pull/59
+
+## Evidence and scope
+
+The complete issue has no comments or required sub-issues. PR #59 initially has no conversation comments, inline comments, or reviews. The latest related merged PR is #54, which introduced the release infrastructure.
+
+On 2026-12-04, `npm view @link-assistant/claude-profiles versions --json` returns only `1.2.3`, while main's commit `5c386e24558a665e10606188085b8baff557480d` declares `1.3.0`. A GitHub release for `v1.3.0` was created on 2025-12-21, so the absence of retained historical Actions runs does not establish that the original workflow never executed. Its original failure cannot be reconstructed from available logs.
+
+The reproducible code defects are an npm lookup for the unrelated `test-anywhere` package, success outputs without registry verification, publishing gated on version-step outputs even after changesets are consumed, a manual changeset targeting the wrong package, and a release formatting step invoking a nonexistent file. The lockfile also still declared `1.2.3` after the `1.3.0` version commit.
+
+## Requirements and verification
+
+| Requirement | Implementation | Evidence / status |
+| --- | --- | --- |
+| Recover the missing release, with a manual patch bump or existing version | `release.yml` supports `instant` and `publish-existing`, with main-only publishing after checks | Workflow regression tests; actual npm release remains blocked below |
+| Continue publication after bot version commits, including retries without changesets | Automatic publishing checks the committed package version on every main push | Two workflow regression tests fail against main's original workflow and pass against the changed workflow |
+| Authenticate the first OIDC release or bootstrap with a granular token | Node 24, npm 11, `id-token: write`; manual opt-in `use_npm_token`, default false; README trust configuration | Offline workflow checks pass; npm trust configuration and live authentication remain unverified |
+| Remove the temporary token and verify OIDC-only publication | README gives exact secret removal, new-version dispatch, and provenance verification commands; automatic releases never receive NPM_TOKEN | Not executed: no successful bootstrap/OIDC publication has occurred; existing secret is preserved |
+| Prevent false release success | Correct package lookup, explicit command exit checks, post-publish verification, nonzero failures and no success outputs on error | Publisher unit and CLI tests, including auth/network failures and eventual registry propagation |
+| Preserve existing release features | Automatic changesets, manual instant releases and changeset PRs, changelog-based GitHub releases | Manual changeset test, real Changesets integration test, and create/update GitHub release CLI tests |
+| Prepare the next release | Patch changeset, synchronized npm lock metadata | Changeset validator passes; real Changesets test verifies `1.3.0` → `1.3.1` |
+
+## Reproduction
+
+Run `npm ci` then `npm test` for the focused offline regression suite. It uses mocked npm/GitHub commands and a real local Changesets version operation; it never publishes or pushes.
+
+Run `node experiments/reproduce-release58.mjs` to compare the original publish helper at the fixed historical commit with the corrected helper, using offline registry fixtures. The original incorrectly reports `published=true` if an unrelated package has the version; the corrected helper checks, publishes, and verifies this package.
+
+To reproduce the original workflow failures without changing the working tree:
+
+```bash
+git show 5c386e24558a665e10606188085b8baff557480d:.github/workflows/release.yml > /tmp/claude-release-before.yml
+RELEASE_WORKFLOW_FILE=/tmp/claude-release-before.yml node --test --test-name-pattern=workflow examples/test-release.mjs
+```
+
+Expected: two failed assertions, for the version-output publishing gate and missing recovery mode. With the changed workflow, both pass.
+
+## External blockers — issue not yet complete
+
+The local environment has no npm credential or GitHub Actions OIDC identity. `npm whoami` returns `ENEEDAUTH`; `npm trust list @link-assistant/claude-profiles` returns `E401`, “Bearer token authorization is required”. This is evidence that local credential-based administration is unavailable, not proof that the package lacks a trusted publisher. The repository has an `NPM_TOKEN` secret last updated in 2025, but its value and validity are unavailable and have not been tested or exposed.
+
+The requested branch restriction permits pushes only to `issue-58-e8fcf84514d1`, and the PR must remain unmerged. The existing main workflow's instant release writes directly to main. It has not been dispatched. The corrected main-only release workflow cannot be exercised for publication until the PR is integrated. Missing-version publication, removal of the bootstrap secret after use, and a new OIDC-only publication are therefore explicitly unfinished. Passing mocked tests or PR checks does not satisfy those operational criteria.

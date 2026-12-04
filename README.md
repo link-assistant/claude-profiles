@@ -586,6 +586,7 @@ Releases are fully automated via GitHub Actions with OIDC trusted publishing to 
    - It bumps the version in `package.json`
    - Updates `CHANGELOG.md` with your changes
    - Commits the version bump back to main
+   - Continues publishing in the same workflow run; the bot's `GITHUB_TOKEN` push does not need to trigger another run
    - Publishes to npm using OIDC (no npm tokens needed!)
    - Creates a GitHub release with release notes
 
@@ -595,7 +596,43 @@ Releases are fully automated via GitHub Actions with OIDC trusted publishing to 
    ```
    Choose between:
    - **Instant Release**: Immediately bump version and publish
+   - **Publish Existing Version**: Publish the version already committed in `package.json`, without a changeset or another bump
    - **Changeset PR**: Create a PR with changeset for review
+
+Publishing runs only from `main`, after automated checks pass. Both automatic releases and manual recovery check the actual package name and version on npm. A consumed changeset or an already published version is safe to retry. GitHub releases are created or updated only after the npm version has been verified.
+
+#### Recovering an unpublished version
+
+If `package.json` has a version that npm does not have (for example, committed `1.3.0` with only `1.2.3` on npm), recover it using **Checks and release → Run workflow → main → release_mode=publish-existing**. The `bump_type` input is ignored in this mode. This also repairs a failed publish after the version commit consumed its changeset. Use **instant**, `bump_type=patch` if you want a new version instead (for example, `1.3.0` → `1.3.1`).
+
+Configure the package's trusted publisher before publishing. The package already exists, so an npm package administrator can register GitHub directly; a token-based bootstrap publish is optional:
+
+```bash
+# Run as an authenticated npm package administrator with a CLI supporting npm trust.
+npm trust github @link-assistant/claude-profiles \
+  --file release.yml --repo link-assistant/claude-profiles --allow-publish -y
+```
+
+Alternatively, open the package's npm settings and add a GitHub Actions trusted publisher with organization `link-assistant`, repository `claude-profiles`, workflow filename `release.yml`, no environment, and direct `npm publish` allowed. The workflow uses GitHub-hosted runners, Node 24, npm 11, and `id-token: write`. See [npm's trusted publishing documentation](https://docs.npmjs.com/trusted-publishers/).
+
+If a bootstrap credential is necessary, add a granular npm token authorized for this package as the repository's `NPM_TOKEN` Actions secret. Dispatch the manual release with `use_npm_token=true` for that one run. The default is `false`; automatic releases never receive this secret. A failed authentication or registry lookup fails the release with an explicit error rather than reporting a successful publication.
+
+After the bootstrap succeeds, configure trusted publishing, delete the temporary secret, and publish a **new** version with OIDC only:
+
+```bash
+gh secret delete NPM_TOKEN --repo link-assistant/claude-profiles
+gh workflow run release.yml --repo link-assistant/claude-profiles --ref main \
+  -f release_mode=instant -f bump_type=patch -F use_npm_token=false
+```
+
+Verify that this run succeeds, and check its exact version and provenance:
+
+```bash
+RELEASE_VERSION=1.3.1 # Replace with the exact version from the successful run
+npm view "@link-assistant/claude-profiles@$RELEASE_VERSION" version dist.attestations --json
+```
+
+An already published version is skipped, so a `publish-existing` run for that same version does **not** prove OIDC authentication. A successful publish of a new version with the secret removed does. Keep the failed workflow logs when investigating recovery, and retry using `publish-existing` if the version was already committed.
 
 #### Version Bump Guidelines
 
@@ -607,10 +644,10 @@ Releases are fully automated via GitHub Actions with OIDC trusted publishing to 
 
 The project uses GitHub Actions for continuous integration and deployment:
 
-- **PR Checks**: Validates changesets and runs syntax checks on Node.js 18, 20, 22
-- **Automated Releases**: Triggered on merge to main when changesets are present
+- **PR Checks**: Validates changesets, syntax, and offline release regression tests on Node.js 18, 20, 22 (`npm ci && npm test`)
+- **Automated Releases**: Versions changesets on merge to main and checks for unpublished committed versions on every main push
 - **OIDC Publishing**: Secure, token-free publishing to npm registry
-- **No manual npm tokens**: Uses OpenID Connect for trusted publishing
+- **Optional bootstrap credential**: Manual releases can opt in to a temporary token; OIDC remains the default
 
 ## Support
 
