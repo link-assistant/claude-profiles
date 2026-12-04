@@ -1,37 +1,13 @@
 #!/usr/bin/env node
 
-/**
- * Update npm for OIDC trusted publishing
- * npm trusted publishing requires npm >= 11.5.1
- * Node.js 20.x ships with npm 10.x, so we need to update
- *
- * Uses link-foundation libraries:
- * - use-m: Dynamic package loading without package.json dependencies
- * - command-stream: Modern shell command execution with streaming support
- */
-
-// Load use-m dynamically
-const { use } = eval(
-  await (await fetch('https://unpkg.com/use-m/use.js')).text()
-);
-
-// Import command-stream for shell command execution
-const { $ } = await use('command-stream');
+// Node 24 and npm 11 support npm OIDC trusted publishing. Bound the npm major
+// so a future npm release cannot silently require a newer Node version.
+import { execFileSync } from 'node:child_process';
 
 try {
-  // Get current npm version
-  const currentResult = await $`npm --version`.run({ capture: true });
-  const currentVersion = currentResult.stdout.trim();
-  console.log(`Current npm version: ${currentVersion}`);
-
-  // Update npm to latest
-  await $`npm install -g npm@latest`;
-
-  // Get updated npm version
-  const updatedResult = await $`npm --version`.run({ capture: true });
-  const updatedVersion = updatedResult.stdout.trim();
-  console.log(`Updated npm version: ${updatedVersion}`);
+  execFileSync('npm', ['install', '--global', 'npm@11'], { stdio: 'inherit' });
+  execFileSync('npm', ['--version'], { stdio: 'inherit' });
 } catch (error) {
   console.error('Error updating npm:', error.message);
-  process.exit(1);
+  process.exitCode = 1;
 }

@@ -1,33 +1,20 @@
 #!/usr/bin/env node
 
-/**
- * Custom changeset version script
- *
- * This script:
- * 1. Runs `changeset version` to update package versions
- *
- * Uses link-foundation libraries:
- * - use-m: Dynamic package loading without package.json dependencies
- * - command-stream: Modern shell command execution with streaming support
- */
-
-// Load use-m dynamically
-const { use } = eval(
-  await (await fetch('https://unpkg.com/use-m/use.js')).text()
-);
-
-// Import command-stream for shell command execution
-const { $ } = await use('command-stream');
+/** Version using the installed Changesets CLI, then synchronize lock metadata. */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 try {
-  console.log('Running changeset version...');
-  await $`npx changeset version`;
-
-  console.log('\n✅ Version bump complete');
+  execFileSync('npm', ['exec', '--', 'changeset', 'version'], { stdio: 'inherit' });
+  // Changesets updates package.json but does not update npm's root lock metadata.
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+  lock.version = version;
+  lock.packages[''].version = version;
+  writeFileSync('package-lock.json', `${JSON.stringify(lock, null, 2)}\n`);
+  console.log(`Versioned package and lockfile: ${version}`);
 } catch (error) {
   console.error('Error during version bump:', error.message);
-  if (process.env.DEBUG) {
-    console.error('Stack trace:', error.stack);
-  }
-  process.exit(1);
+  if (process.env.DEBUG) console.error(error.stack);
+  process.exitCode = 1;
 }

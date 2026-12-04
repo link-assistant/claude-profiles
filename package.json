@@ -11,7 +11,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "test": "node --check claude-profiles.mjs",
+    "test": "node --check claude-profiles.mjs && node --test examples/test-release.mjs",
     "changeset": "changeset",
     "changeset:version": "node scripts/changeset-version.mjs",
     "changeset:publish": "changeset publish",
@@ -50,6 +50,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7"
+    "@changesets/cli": "^2.29.7",
+    "js-yaml": "^4.1.1"
   }
 }
