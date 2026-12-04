@@ -599,7 +599,7 @@ Releases are fully automated via GitHub Actions with OIDC trusted publishing to 
    - **Publish Existing Version**: Publish the version already committed in `package.json`, without a changeset or another bump
    - **Changeset PR**: Create a PR with changeset for review
 
-Publishing runs only from `main`, after automated checks pass. Both automatic releases and manual recovery check the actual package name and version on npm. A consumed changeset or an already published version is safe to retry. GitHub releases are created or updated only after the npm version has been verified.
+Automatic releases and manual instant releases run from `main`, after automated checks pass. Manual `publish-existing` recovery publishes the selected workflow branch without writing a version commit, so release fixes can be verified before merging. Both paths check the actual package name and version on npm. A consumed changeset or an already published version is safe to retry. GitHub releases are created or updated only after the npm version has been verified.
 
 #### Recovering an unpublished version
 

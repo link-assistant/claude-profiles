@@ -15,7 +15,7 @@ The reproducible code defects are an npm lookup for the unrelated `test-anywhere
 
 | Requirement | Implementation | Evidence / status |
 | --- | --- | --- |
-| Recover the missing release, with a manual patch bump or existing version | `release.yml` supports `instant` and `publish-existing`, with main-only publishing after checks | Workflow regression tests; actual npm release remains blocked below |
+| Recover the missing release, with a manual patch bump or existing version | `release.yml` supports main-only `instant` releases and `publish-existing` recovery from the selected branch, after checks | Workflow regression tests; live recovery pending |
 | Continue publication after bot version commits, including retries without changesets | Automatic publishing checks the committed package version on every main push | Two workflow regression tests fail against main's original workflow and pass against the changed workflow |
 | Authenticate the first OIDC release or bootstrap with a granular token | Node 24, npm 11, `id-token: write`; manual opt-in `use_npm_token`, default false; README trust configuration | Offline workflow checks pass; npm trust configuration and live authentication remain unverified |
 | Remove the temporary token and verify OIDC-only publication | README gives exact secret removal, new-version dispatch, and provenance verification commands; automatic releases never receive NPM_TOKEN | Not executed: no successful bootstrap/OIDC publication has occurred; existing secret is preserved |
@@ -38,8 +38,8 @@ RELEASE_WORKFLOW_FILE=/tmp/claude-release-before.yml node --test --test-name-pat
 
 Expected: two failed assertions, for the version-output publishing gate and missing recovery mode. With the changed workflow, both pass.
 
-## External blockers — issue not yet complete
+## Live recovery — verification pending
 
 The local environment has no npm credential or GitHub Actions OIDC identity. `npm whoami` returns `ENEEDAUTH`; `npm trust list @link-assistant/claude-profiles` returns `E401`, “Bearer token authorization is required”. This is evidence that local credential-based administration is unavailable, not proof that the package lacks a trusted publisher. The repository has an `NPM_TOKEN` secret last updated in 2025, but its value and validity are unavailable and have not been tested or exposed.
 
-The requested branch restriction permits pushes only to `issue-58-e8fcf84514d1`, and the PR must remain unmerged. The existing main workflow's instant release writes directly to main. It has not been dispatched. The corrected main-only release workflow cannot be exercised for publication until the PR is integrated. Missing-version publication, removal of the bootstrap secret after use, and a new OIDC-only publication are therefore explicitly unfinished. Passing mocked tests or PR checks does not satisfy those operational criteria.
+The requested branch restriction permits pushes only to `issue-58-e8fcf84514d1`, and the PR must remain unmerged. Manual `publish-existing` recovery now checks out the selected ref and skips the version-commit step, allowing a real publication attempt from this branch without writing main. The first attempt will use OIDC with no npm token; if authentication fails, the existing bootstrap secret can be tested explicitly. Missing-version publication, removal of the bootstrap secret after successful use, and OIDC-only publication remain unfinished until demonstrated by live workflow and registry evidence. Passing mocked tests or PR checks does not satisfy those operational criteria.

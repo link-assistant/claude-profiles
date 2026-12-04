@@ -201,7 +201,9 @@ test('workflow offers recovery without a bump, checks manual releases and defaul
     assert.equal(job.steps.find((step) => step.uses === 'actions/setup-node@v4').with['node-version'], '24.x');
   }
   const manual = workflow.jobs['instant-release'];
-  assert.match(manual.if, /publish-existing/);
+  assert.ok(manual.if.includes("(inputs.release_mode == 'publish-existing' || (github.ref == 'refs/heads/main' && inputs.release_mode == 'instant'))"));
+  assert.equal(manual.steps.find((step) => step.uses === 'actions/checkout@v4').with.ref, '${{ github.ref }}');
+  assert.equal(workflow.jobs.release.steps.find((step) => step.uses === 'actions/checkout@v4').with.ref, 'main');
   assert.equal(manual.steps.find((step) => step.id === 'version').if, "inputs.release_mode == 'instant'");
   assert.equal(manual.steps.find((step) => step.id === 'publish').if, undefined);
   assert.equal(manual.steps.find((step) => step.id === 'publish').env.NODE_AUTH_TOKEN, "${{ inputs.use_npm_token && secrets.NPM_TOKEN || '' }}");

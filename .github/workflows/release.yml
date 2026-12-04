@@ -165,12 +165,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/create-github-release.mjs --release-version "${{ steps.publish.outputs.published_version }}" --repository "${{ github.repository }}"
 
-  # Manual release or recovery without another version bump.
+  # Recovery publishes the selected ref without writing a version commit.
+  # Instant releases still version and commit only on main.
   # This job uses the same workflow identity registered for npm trusted publishing.
   instant-release:
     name: Manual Release
     needs: [check]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.release_mode == 'instant' || inputs.release_mode == 'publish-existing') && needs.check.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.release_mode == 'publish-existing' || (github.ref == 'refs/heads/main' && inputs.release_mode == 'instant')) && needs.check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Permissions required for npm OIDC trusted publishing
@@ -182,7 +183,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: main
+          ref: ${{ github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
