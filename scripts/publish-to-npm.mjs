@@ -20,7 +20,16 @@ export async function publishToNpm({
   run = runCommand,
   wait = delay,
   attempts = 3,
+  debug = false,
 } = {}) {
+  if (debug) {
+    console.log('Release diagnostics:', JSON.stringify({
+      node: process.version,
+      githubActions: process.env.GITHUB_ACTIONS === 'true',
+      oidcRequestAvailable: Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL && process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN),
+      tokenProvided: Boolean(process.env.NODE_AUTH_TOKEN),
+    }));
+  }
   if (shouldPull) {
     const result = run('git', ['pull', '--ff-only', 'origin', 'main']);
     if (result.status !== 0) throw commandError('git pull', result);
@@ -57,7 +66,9 @@ export async function publishToNpm({
   let published = false;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     console.log(`Publishing ${spec} (attempt ${attempt}/${attempts})...`);
-    const result = run('npm', ['publish', '--access', 'public', '--provenance', `--registry=${registry}`]);
+    const args = ['publish', '--access', 'public', '--provenance', `--registry=${registry}`];
+    if (debug) args.push('--loglevel=verbose');
+    const result = run('npm', args);
     if (result.stdout) console.log(result.stdout.trim());
     if (result.status === 0) {
       published = true;
@@ -85,6 +96,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const outputs = await publishToNpm({
       shouldPull: process.argv.includes('--should-pull') || process.env.SHOULD_PULL === 'true',
+      debug: Boolean(process.env.DEBUG),
     });
     if (process.env.GITHUB_OUTPUT) {
       for (const [key, value] of Object.entries(outputs)) {

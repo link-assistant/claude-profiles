@@ -56,6 +56,7 @@ test('publishes the actual package and verifies the registry before success', { 
   assert.equal(p.calls[0][2], '@link-assistant/claude-profiles@1.3.0');
   assert.equal(p.calls[1][1], 'publish');
   assert.ok(p.calls[1].includes('--provenance'));
+  assert.ok(!p.calls[1].includes('--loglevel=verbose'));
   assert.equal(p.calls[2][1], 'view');
 });
 
@@ -63,6 +64,16 @@ test('already published versions skip npm publish on retries', async () => {
   const p = publisher([found]);
   assert.equal((await p.publish()).already_published, true);
   assert.equal(p.calls.length, 1);
+});
+
+test('npm authentication tracing is available only when explicitly enabled', async () => {
+  const results = [missing, ok, found];
+  const calls = [];
+  await publishToNpm({ packageJson, debug: true, run: (command, args) => {
+    calls.push([command, ...args]);
+    return results.shift();
+  } });
+  assert.ok(calls.find((call) => call[1] === 'publish').includes('--loglevel=verbose'));
 });
 
 test('accepts the single-version array returned by npm 12', async () => {
@@ -192,6 +203,7 @@ test('workflow offers recovery without a bump, checks manual releases and defaul
   const inputs = workflow.on.workflow_dispatch.inputs;
   assert.ok(inputs.release_mode.options.includes('publish-existing'));
   assert.equal(inputs.use_npm_token.default, false);
+  assert.equal(inputs.debug.default, false);
   for (const id of ['release', 'instant-release']) {
     const job = workflow.jobs[id];
     assert.match(job.if, /github.ref == 'refs\/heads\/main'/);

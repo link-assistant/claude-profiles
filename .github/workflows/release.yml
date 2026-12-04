@@ -23,6 +23,10 @@ on:
         description: 'One-time bootstrap with NPM_TOKEN (leave false for OIDC)'
         type: boolean
         default: false
+      debug:
+        description: 'Show npm authentication diagnostics without printing credentials'
+        type: boolean
+        default: false
       bump_type:
         description: 'Manual release type'
         required: true
@@ -212,6 +216,7 @@ jobs:
         id: publish
         env:
           NODE_AUTH_TOKEN: ${{ inputs.use_npm_token && secrets.NPM_TOKEN || '' }}
+          DEBUG: ${{ inputs.debug && '1' || '' }}
         run: node scripts/publish-to-npm.mjs
 
       - name: Create GitHub Release

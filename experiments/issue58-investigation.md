@@ -13,6 +13,10 @@ The reproducible code defects are an npm lookup for the unrelated `test-anywhere
 
 The first live recovery attempt, [run 47421143808](https://github.com/link-assistant/claude-profiles/actions/runs/47421143808), stopped before publishing: npm 10 rejected the lockfile's hoisted `@types/node@12.20.55`, which conflicts with an optional peer requiring Node types >=18. The same defect failed [PR run 47420321648](https://github.com/link-assistant/claude-profiles/actions/runs/47420321648), log lines 202–206. npm 12 had accepted this lockfile locally. Regenerating only the lockfile with CI's npm 10.8.2 preserves the old dependency under `@manypkg/find-root` and installs compatible peer types at the root.
 
+At commit `a29a26c`, [PR release checks](https://github.com/link-assistant/claude-profiles/actions/runs/47423941545) and [standalone checks](https://github.com/link-assistant/claude-profiles/actions/runs/47423941502) pass. The [OIDC-only retry](https://github.com/link-assistant/claude-profiles/actions/runs/47423956212) passes all tests on Node 18/20/22/24, then its actual publish step fails with `ENEEDAUTH` on all three attempts (downloaded log lines 1290–1292, 1318–1320 and 1346–1348). The publish step's `NODE_AUTH_TOKEN` is empty (line 1264); Node 24 and npm 11.21.3 are installed. This proves live OIDC authentication is not yet working, but the normal npm log does not explain the failed token exchange. Optional `debug=true` now enables npm's verbose diagnostics and credential-presence booleans; default runs remain quiet. A token bootstrap attempt is next.
+
+The npm warning that a bin script name was "invalid and removed" refers to normalizing the leading `./`; inspecting the npm 11 tarball confirms the `claude-profiles` bin mapping and executable script remain present.
+
 ## Requirements and verification
 
 | Requirement | Implementation | Evidence / status |

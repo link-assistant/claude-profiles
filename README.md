@@ -634,6 +634,8 @@ npm view "@link-assistant/claude-profiles@$RELEASE_VERSION" version dist.attesta
 
 An already published version is skipped, so a `publish-existing` run for that same version does **not** prove OIDC authentication. A successful publish of a new version with the secret removed does. Keep the failed workflow logs when investigating recovery, and retry using `publish-existing` if the version was already committed.
 
+For authentication failures, retry the manual workflow with `debug=true`. This enables npm's verbose OIDC diagnostics and reports whether an Actions OIDC request and npm token are available, without printing credential values. Diagnostics are disabled by default; local script runs can enable them with `DEBUG=1`.
+
 #### Version Bump Guidelines
 
 - **Patch** (0.0.x): Bug fixes, minor improvements, documentation
