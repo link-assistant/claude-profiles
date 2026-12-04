@@ -11,6 +11,8 @@ On 2026-12-04, `npm view @link-assistant/claude-profiles versions --json` return
 
 The reproducible code defects are an npm lookup for the unrelated `test-anywhere` package, success outputs without registry verification, publishing gated on version-step outputs even after changesets are consumed, a manual changeset targeting the wrong package, and a release formatting step invoking a nonexistent file. The lockfile also still declared `1.2.3` after the `1.3.0` version commit.
 
+The first live recovery attempt, [run 47421143808](https://github.com/link-assistant/claude-profiles/actions/runs/47421143808), stopped before publishing: npm 10 rejected the lockfile's hoisted `@types/node@12.20.55`, which conflicts with an optional peer requiring Node types >=18. The same defect failed [PR run 47420321648](https://github.com/link-assistant/claude-profiles/actions/runs/47420321648), log lines 202–206. npm 12 had accepted this lockfile locally. Regenerating only the lockfile with CI's npm 10.8.2 preserves the old dependency under `@manypkg/find-root` and installs compatible peer types at the root.
+
 ## Requirements and verification
 
 | Requirement | Implementation | Evidence / status |
@@ -28,6 +30,8 @@ The reproducible code defects are an npm lookup for the unrelated `test-anywhere
 Run `npm ci` then `npm test` for the focused offline regression suite. It uses mocked npm/GitHub commands and a real local Changesets version operation; it never publishes or pushes.
 
 Run `node experiments/reproduce-release58.mjs` to compare the original publish helper at the fixed historical commit with the corrected helper, using offline registry fixtures. The original incorrectly reports `published=true` if an unrelated package has the version; the corrected helper checks, publishes, and verifies this package.
+
+Run `node experiments/reproduce-lockfile58.mjs` to reproduce npm 10's clean-install failure against the rejected lockfile and verify that the repaired lockfile passes. It uses disposable dry-run fixtures; npm 10.8.2 is downloaded through npx if it is not already cached. CI's `npm ci` on Node 18/20/22 and the Node 24 release checkout continue checking this compatibility.
 
 To reproduce the original workflow failures without changing the working tree:
 
