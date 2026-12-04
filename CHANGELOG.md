@@ -1,5 +1,11 @@
 # @link-assistant/claude-profiles
 
+## 1.3.1
+
+### Patch Changes
+
+- 215c9d1: Recover committed versions that were never published, verify npm publication before creating releases, and support OIDC publishing with an optional one-time bootstrap credential.
+
 ## 1.3.0
 
 ### Minor Changes
